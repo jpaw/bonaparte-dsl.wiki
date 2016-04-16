@@ -237,12 +237,14 @@ This produces the following code:
         if (_a.size() >= 3) setAmounts03(_a.get(2));
     }
 
+Please note that the fields created in the DDL will not be defined as NOT NULL, because a zero length list is a valid input in this case.
+
 The generated code differs if the list is defined as constant length, with nullable elements.
 
         optional Decimal(14,2) required List<3..3>     amounts properties unroll;
 
 
-## Annotation for Field Level Control
+## Annotations for Field Level Control
 As seen above, in the BDDL, most directives are at class / entity level. You can provide additional instructions in the BON file already. Since BON does not know about BDDL syntax elements, these are provided via properties, similar to Java annotations.
 
 
