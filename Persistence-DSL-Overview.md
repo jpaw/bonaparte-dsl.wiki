@@ -272,6 +272,40 @@ The following properties are supported:
      Decimal(14,2) amount default "BigDecimal.ZERO" properties SQLdefault="0.0";
 
 
+## Multitenancy
+Systems built for SaaS offerings store data for multiple tenants in the same table. An important aspect is that the tenant discriminator should not be visible to the application and therefore not part of the DTOs.
+The persistence DSL allows to add one or multiple columns for tenant separation (or other purposes) to the entity / DDL. This is done by referencing
+
+     tenantClass (DTOClass) 
+
+Should hthe tenant discriminator be for some reason part of the DTO, you can as well reference it as
+
+    tenant (tenantColumnName)
+
+## Cacheing
+JPA offers a simple cache control for L2. With the keyword cache  in the entity definition you designate an entity to be cacheable. This is JPA standard.
+
+For Eclipselink, you can as well define cache size and expiry time.
+
+    cache (maxObjects) objects for (time) (timeunit)
+    cache 1000 objects for 5 minutes
+
+(This will result in code only valid with Eclipselink dependencies.)
+
+
+## Primary Keys
+The DSL allows different types of primary keys. you can either define some class a primary key (a validity check will ensure that the class is either a superclass of the DTO or a final class containing fields which correspond (in name and type) to fields of the DTO) or explicitly list a number of fields (composite key if more than one field is given).
+
+    pk is (NameOfPrimaryKeyClass)
+
+or
+
+    pk ((comma separated list of fields))
+
+
+
+
+
 
 
  
