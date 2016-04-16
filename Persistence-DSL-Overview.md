@@ -31,6 +31,8 @@ The DSL itself does not rely on any specific OR mapper, but the support library 
 Certain data types may require very recent version of databases (binary JSON requires Postgresql 9.4 or newer). 
 
 
+***
+
 
 # Persistence DSL Grammar Elements
 
@@ -73,5 +75,55 @@ In addition, you can define the following properties at package level:
 * if generated entity classes should be Serializable
 
 
+***
+
+# Simple Examples
+
+Before all features are described in detail, let's look at some simple example (a variety of examples can be found in project [persistence-core-test](https://github.com/jpaw/persistence-java/tree/master/persistence-core-test/src/main/bon) of the support library):
+
+Assume we have defined a simple DTO as follows (**test.bon**):
+
+    package tests1 {
+    
+        class BoxedTypes {
+            required Integer int1;
+            optional Unicode(80) text1;
+            required Unicode(80) text2;
+        }
+    }
+
+Then we can use this DTO for an entity definition (**test.bddl**):
+
+    import tests1.*
+    
+    default
+        tablenamepattern "test_(entity)"
+        tablespacepattern "system"
+        ;
+
+    package persistencetest owner scott prefix test {
+        grants rw {
+            demorole: SELECT,INSERT,UPDATE,DELETE;
+        }
+
+        category tests {
+           grants rw
+        }
+
+        entity BoxedTypesEntity category tests is BoxedTypes {
+            pk (int1)
+        }
+    }
+
+The file first defines some global rules which define the table name pattern and a database table space. Usually you define this once and then just import the definition in every bddl file.
+
+Then it defines a grant definition of name **rw**. All tables to which this grant rule is assigned to will get SELECT,INSERT,UPDATE,DELETE grants to user or role **demorole**.
+
+The grant rule is referenced in the category definition tests. You have to define at least one category, because every entity must reference a category. Usually all grant definitions and category definitions are also in your global definition file and then imported.
+
+Last but not least, the entity of class name **BoxedTypesEntity** is defined. It references the DTO **BoxedTypes** and defines the field **int1** as its primary key.
+
+In the eclipse editor, context sensitive help allows you to select a valid column.
+Primary keys can also consist of multiple fields (composite keys).
 
 
