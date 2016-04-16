@@ -303,6 +303,27 @@ or
     pk ((comma separated list of fields))
 
 
+# Appendix: Grammar Reference
+
+## Top Level
+
+[[images/bddl-1.png]]
+
+## Entity Definition
+
+[[images/bddl-2a.png]]
+
+[[images/bddl-2b.png]]
+
+[[images/bddl-2c.png]]
+
+[[images/bddl-2d.png]]
+
+## Relationships
+
+[[images/bddl-3a.png]]
+
+[[images/bddl-3b.png]]
 
 
 
