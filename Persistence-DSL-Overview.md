@@ -22,8 +22,9 @@ The DSL does not cover the full JPA specification, but a significant subset of i
 
 ## Additional Features
 The DSL can generate DDL which includes tablespaces, grants and index definitions (unique as well as non unique indexes).
+There is support for multi tenancy (tenant discriminator columns).
 
-## Data type / OR-Mapper Support
+## Data Type / OR-Mapper Support
 The DSL supports most data types of the DTO DSL. A support library ([persistence-java](https://github.com/jpaw/persistence-java)) adds user data types where required (for example for serialized objects or immutable binary data (ByteArray class).
 
 The DSL itself does not rely on any specific OR mapper, but the support library has code portions which depend on them, here, EclipseLink and Hibernate are supported. (For mapping of [joda-time](http://www.joda.org/joda-time/) data types, the existing library [jadira-usertype](http://jadira.sourceforge.net/usertype-userguide.html) is used, while for EclipseLink, an own user type is defined).
@@ -63,6 +64,7 @@ The following properties can be defined for a table category:
 * if a plausibility check should be done to ensure a primary key is defined for the entity
 * if bean validation annotations should be generated
 * any grants to autogenerate for tables of this category
+* definition of columns to be added to all tables of this category
 
 
 
@@ -81,6 +83,7 @@ In addition, you can define the following properties at package level:
 
 Before all features are described in detail, let's look at some simple example (a variety of examples can be found in project [persistence-core-test](https://github.com/jpaw/persistence-java/tree/master/persistence-core-test/src/main/bon) of the support library):
 
+## A Minimal Example
 Assume we have defined a simple DTO as follows (**test.bon**):
 
     package tests1 {
@@ -126,4 +129,123 @@ Last but not least, the entity of class name **BoxedTypesEntity** is defined. It
 In the eclipse editor, context sensitive help allows you to select a valid column.
 Primary keys can also consist of multiple fields (composite keys).
 
+Please note that the maximum field length as defined in the DTO (for example for the text1 and text2 fields) corresponds to the table column length used in the CREATE TABLE DDL. Also, the required / optional setting maps to NOT NULL in the DDL.
 
+# A Closer Look on Selected Grammar Elements
+
+## Types of Generated Classes
+
+The simple example generated a straightforward JPA entity class.
+Modify the example and define the entity as abstract:
+
+        abstract entity BoxedTypesEntity category tests is BoxedTypes {
+            ...
+        }
+
+Now a **@MappedSuperclass** instead of an **@Entity** will be generated.
+
+You can also define an **@Embeddable**. For this, the syntax is much simpler, because an embeddable does not need a table category:
+
+        embeddable BoxedTypesEmbeddable is BoxedTypes {}
+
+The DTOs used to define the fields of an embeddable should be declared **final**.
+
+## Mapping of Scalar Field Types
+
+The Java primitives and boxed types are mapped as expected. For integral numbers, the DDLs define either directly corresponding data types if the database supports it (int, bigint for Postgresql) or a general NUMBER data type with an appropriate number of digits (Oracle).
+
+If the database does not support booleans natively, a number will be used, using 0 for false and 1 for true.
+
+If the database does not support UUIDs natively, it will be stored as a binary byte array of length 16.
+
+As mentioned before, the JODA date / time types are mapped as OR mapper specific user types.
+
+JSON data types can be stored natively or as a String / VARCHAR*. You can select how JSON types will be stored, this is discussed further below. 
+
+Enums will be stored as a number (using the ordinal()) or string (storing the token). This depends on if token mappings have been specified for the enum. For Tokenizable enums, for some databases the generator examines the defined tokens and either generates a VARCHAR or an NVARCHAR, depending on the tokens.
+XEnums will always be stored as strings, representing the value by the token.
+
+Enumsets will be stored as numbers (bitmap) or strings (using the contained tokens concatenated).
+
+
+## Mapping of Objects
+If the DTO contains another DTO, there are multiple possibilities:
+* the object could be stored in serialized form
+* the object could be stored in a separate child entity (using a @ManyToOne or @OneToOne relationship)
+* the object can be flattened into the main entity (if defined as @Embeddable)
+
+## Lists / Collections
+If the DTO contains a List, that list normally is stored in a separate child entity, using a @OneToMany relationship. The persistence DSL allow supports @ElementCollections.
+
+A special feature for lists of scalar data types is unrolling. For this, an upper bound on the list length must be specified in the DTO and the unroll property defined. Then the entity will contain multiple scalar fields, with names suffixed by a 2 digit numeric counter.
+
+A short example outlines the use:
+
+    class UnrolledLoop {
+        required Long key;
+        required Decimal(14,2) required List<3>     amounts properties unroll;
+    }
+
+    entity UnrolledLoopEntity category tests is UnrolledLoop {
+        pk (key)
+    }
+
+This produces the following code:
+
+    @Column(name="amounts01", precision=14, scale=2)
+    BigDecimal amounts01;
+    public BigDecimal getAmounts01() {
+        return amounts01;
+    }
+    
+    public void setAmounts01(BigDecimal _x) {
+        amounts01 = _x;
+    }
+    @Column(name="amounts02", precision=14, scale=2)
+    BigDecimal amounts02;
+    public BigDecimal getAmounts02() {
+        return amounts02;
+    }
+    
+    public void setAmounts02(BigDecimal _x) {
+        amounts02 = _x;
+    }
+    @Column(name="amounts03", precision=14, scale=2)
+    BigDecimal amounts03;
+    public BigDecimal getAmounts03() {
+        return amounts03;
+    }
+    
+    public void setAmounts03(BigDecimal _x) {
+        amounts03 = _x;
+    }
+    public List<BigDecimal> getAmounts() {
+        List<BigDecimal> _a = new ArrayList<BigDecimal>(3);
+        if (getAmounts01() != null) _a.add(getAmounts01());
+        if (getAmounts02() != null) _a.add(getAmounts02());
+        if (getAmounts03() != null) _a.add(getAmounts03());
+        return _a;
+    }
+    public void setAmounts(List<BigDecimal> _a) {
+        setAmounts01(null);
+        setAmounts02(null);
+        setAmounts03(null);
+        if (_a == null)
+            return;
+        if (_a.size() >= 1) setAmounts01(_a.get(0));
+        if (_a.size() >= 2) setAmounts02(_a.get(1));
+        if (_a.size() >= 3) setAmounts03(_a.get(2));
+    }
+
+The generated code differs if the list is defined as constant length, with nullable elements.
+
+        optional Decimal(14,2) required List<3..3>     amounts properties unroll;
+
+
+## Annotation for Field Level Control
+As seen above, in the BDDL, most directives are at class / entity level. You can provide additional instructions in the BON file already. Since BON does not know about BDDL syntax elements, these are provided via properties, similar to Java annotations.
+
+
+ 
+
+ 
