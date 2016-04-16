@@ -244,10 +244,34 @@ The generated code differs if the list is defined as constant length, with nulla
         optional Decimal(14,2) required List<3..3>     amounts properties unroll;
 
 
-## Annotations for Field Level Control
+## Annotations for Field Level Control (Properties)
 As seen above, in the BDDL, most directives are at class / entity level. You can provide additional instructions in the BON file already. Since BON does not know about BDDL syntax elements, these are provided via properties, similar to Java annotations.
 
+The following properties are supported:
+* **unroll** - valid of collections of type List. Unrolls the list into scalar fields. (With an argument, the suffix format can be defined, for example unroll="%02x" for a hex suffix.
+* **active** - valid on boolean fields. Designates this field as the record's **isActive** column
+* **version** - valid on integral fields. Designates this field as the JPA optimistic locking **version** column.
+* **currentUser** - valid on string type fields. Generates an SQL default which initializes this field with the database specific technical user (for tracking / auditing columns).
+* **currentTimestamp** - valid on timestamp / instant fields. Generates an SQL default which initializes this field with the database specific current system timestamp (for tracking / auditing columns).
+* **noupdate** - defines that the field contents cannot be changed after creation
+* **serialized** - valid on object reference (or object type) fields. Defines that the object should be stored as in serialized form in Bonaparte format (column type is a CLOB)
+* **compact** - (addition to previous property) the field is stored in condensed binary form (binary compact bonaparte format)
+* **compact** - (for JSON type fields) defines that the data will be stored in binary serialized form
+* **native** - (for JSON type fields) defines that a database native JSON type (if supported by the database) will be used to store the field
+* **noJava** - skips the field in the JPA entity class (similar to transient)
+* **noDDL** - skips the field in DDL statements
+* **findBy** - (on fields with unique constraints) generates a utility method which creates a JPA query for a single result
+* **listBy** - generates a utility class which returns a list of matching entities
+* **listActiveBy** - generates a utility class which returns a list of matching entities which are active
+* **ref** - valid on object reference fields using a surrogate key of type Long: Defines that the Java Long field is generated in the JPA entity class in addition to a possible @ManyToOne child entity (and is then the relevant field for updates).
+* **simpleref** - valid on object reference fields using a surrogate key of type Long, valid only with argument: similar to **ref**, but stores the expression given in that reference column.
+* **notNull** - forces the DDL to have a NOT NULL constraint, regardless of DTO fields being optional
+* **nullWhenZero** - used on enumsets: If the enum set is empty, then NULL will be stored in the database instead of 0. This is useful if the enumset is indexed and the database skips null entries in the index.
+* **SQLdefault** - the argument is used as a DDL default value (Warning, this may generate code not valid on all databases) (the argument to property default gives the Java expression for the default which sometimes is no valid SQL). An example is
 
- 
+     Decimal(14,2) amount default "BigDecimal.ZERO" properties SQLdefault="0.0";
+
+
+
 
  
